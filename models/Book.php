@@ -23,9 +23,11 @@ use yii\web\UploadedFile;
  */
 class Book extends ActiveRecord
 {
-    public ?UploadedFile $coverFile = null;
+    /** @var UploadedFile|null */
+    public $coverFile = null;
 
-    public array $authorIds = [];
+    /** @var int[] */
+    public $authorIds = [];
 
     public static function tableName(): string
     {
@@ -51,7 +53,22 @@ class Book extends ActiveRecord
             ['cover_image', 'string', 'max' => 255],
             ['coverFile', 'file', 'extensions' => 'png, jpg, jpeg, gif', 'maxSize' => 5 * 1024 * 1024],
             ['authorIds', 'each', 'rule' => ['integer']],
+            ['authorIds', 'validateAuthorIds'],
         ];
+    }
+
+    public function validateAuthorIds($attribute): void
+    {
+        if (empty($this->authorIds)) {
+            return;
+        }
+
+        $ids = array_map('intval', $this->authorIds);
+        $existCount = Author::find()->where(['id' => $ids])->count();
+
+        if ((int)$existCount !== count($ids)) {
+            $this->addError($attribute, 'Один или несколько авторов не найдены.');
+        }
     }
 
     public function attributeLabels(): array
@@ -81,9 +98,17 @@ class Book extends ActiveRecord
         return implode(', ', array_map(fn(Author $a) => $a->fullName, $this->authors));
     }
 
+    public function loadAuthorIds(): void
+    {
+        $this->authorIds = BookAuthor::find()
+            ->select('author_id')
+            ->where(['book_id' => $this->id])
+            ->column();
+    }
+
     public function uploadCover(): bool
     {
-        if ($this->coverFile === null) {
+        if (!($this->coverFile instanceof UploadedFile)) {
             return true;
         }
 
@@ -97,6 +122,7 @@ class Book extends ActiveRecord
         if ($this->coverFile->saveAs($dir . '/' . $fileName)) {
             $this->deleteCoverFile();
             $this->cover_image = $fileName;
+            $this->coverFile = null;
             return true;
         }
 
@@ -113,24 +139,54 @@ class Book extends ActiveRecord
         }
     }
 
-    public function saveAuthors(): void
+    public function saveWithAuthors(): bool
     {
-        BookAuthor::deleteAll(['book_id' => $this->id]);
+        $transaction = Yii::$app->db->beginTransaction();
 
-        foreach ($this->authorIds as $authorId) {
-            $ba = new BookAuthor();
-            $ba->book_id = $this->id;
-            $ba->author_id = (int)$authorId;
-            $ba->save(false);
+        try {
+            if (!$this->save()) {
+                $transaction->rollBack();
+                return false;
+            }
+
+            $oldAuthorIds = BookAuthor::find()
+                ->select('author_id')
+                ->where(['book_id' => $this->id])
+                ->column();
+
+            BookAuthor::deleteAll(['book_id' => $this->id]);
+
+            foreach ($this->authorIds as $authorId) {
+                $ba = new BookAuthor();
+                $ba->book_id = $this->id;
+                $ba->author_id = (int)$authorId;
+                if (!$ba->save()) {
+                    $transaction->rollBack();
+                    return false;
+                }
+            }
+
+            $transaction->commit();
+
+            $newAuthorIds = array_map('intval', array_diff($this->authorIds, $oldAuthorIds));
+            if (!empty($newAuthorIds)) {
+                $this->notifySubscribers($newAuthorIds);
+            }
+
+            return true;
+        } catch (\Throwable $e) {
+            $transaction->rollBack();
+            Yii::error($e->getMessage(), __METHOD__);
+            return false;
         }
     }
 
-    public function afterFind(): void
+    private function notifySubscribers(array $authorIds): void
     {
-        parent::afterFind();
-        $this->authorIds = BookAuthor::find()
-            ->select('author_id')
-            ->where(['book_id' => $this->id])
-            ->column();
+        try {
+            Yii::$app->smsPilot->notifySubscribers($authorIds, $this->title);
+        } catch (\Throwable $e) {
+            Yii::error("SMS notification failed: " . $e->getMessage(), __METHOD__);
+        }
     }
 }

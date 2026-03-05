@@ -67,13 +67,7 @@ class BookController extends Controller
         if ($model->load(Yii::$app->request->post())) {
             $model->coverFile = UploadedFile::getInstance($model, 'coverFile');
 
-            if ($model->uploadCover() && $model->save()) {
-                $model->saveAuthors();
-
-                if (!empty($model->authorIds)) {
-                    Yii::$app->smsPilot->notifySubscribers($model->authorIds, $model->title);
-                }
-
+            if ($model->uploadCover() && $model->saveWithAuthors()) {
                 Yii::$app->session->setFlash('success', 'Книга успешно добавлена.');
                 return $this->redirect(['view', 'id' => $model->id]);
             }
@@ -88,19 +82,12 @@ class BookController extends Controller
     public function actionUpdate(int $id): Response|string
     {
         $model = $this->findModel($id);
-        $oldAuthorIds = $model->authorIds;
+        $model->loadAuthorIds();
 
         if ($model->load(Yii::$app->request->post())) {
             $model->coverFile = UploadedFile::getInstance($model, 'coverFile');
 
-            if ($model->uploadCover() && $model->save()) {
-                $model->saveAuthors();
-
-                $newAuthorIds = array_diff($model->authorIds, $oldAuthorIds);
-                if (!empty($newAuthorIds)) {
-                    Yii::$app->smsPilot->notifySubscribers($newAuthorIds, $model->title);
-                }
-
+            if ($model->uploadCover() && $model->saveWithAuthors()) {
                 Yii::$app->session->setFlash('success', 'Книга успешно обновлена.');
                 return $this->redirect(['view', 'id' => $model->id]);
             }

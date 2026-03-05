@@ -32,10 +32,9 @@ $this->params['breadcrumbs'][] = $this->title;
             'first_name',
             'middle_name',
             [
+                'attribute' => 'book_count',
                 'label' => 'Кол-во книг',
-                'value' => function ($model) {
-                    return count($model->books);
-                },
+                'filter' => false,
             ],
         ],
     ]); ?>

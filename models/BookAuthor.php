@@ -19,11 +19,18 @@ class BookAuthor extends ActiveRecord
         return '{{%book_author}}';
     }
 
+    public static function primaryKey(): array
+    {
+        return ['book_id', 'author_id'];
+    }
+
     public function rules(): array
     {
         return [
             [['book_id', 'author_id'], 'required'],
             [['book_id', 'author_id'], 'integer'],
+            ['book_id', 'exist', 'targetClass' => Book::class, 'targetAttribute' => 'id'],
+            ['author_id', 'exist', 'targetClass' => Author::class, 'targetAttribute' => 'id'],
         ];
     }
 

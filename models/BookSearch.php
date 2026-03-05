@@ -38,8 +38,8 @@ class BookSearch extends Book
         }
 
         $query->andFilterWhere(['year' => $this->year]);
-        $query->andFilterWhere(['like', 'title', $this->title]);
-        $query->andFilterWhere(['like', 'isbn', $this->isbn]);
+        $query->andFilterWhere(['like', '{{%book}}.title', $this->title]);
+        $query->andFilterWhere(['like', '{{%book}}.isbn', $this->isbn]);
 
         if (!empty($this->authorName)) {
             $query->joinWith('authors')

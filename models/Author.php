@@ -17,6 +17,7 @@ use yii\behaviors\TimestampBehavior;
  * @property-read string $fullName
  * @property-read Book[] $books
  * @property-read Subscription[] $subscriptions
+ * @property-read int $booksCount
  */
 class Author extends ActiveRecord
 {
@@ -61,6 +62,11 @@ class Author extends ActiveRecord
     {
         return $this->hasMany(Book::class, ['id' => 'book_id'])
             ->viaTable('{{%book_author}}', ['author_id' => 'id']);
+    }
+
+    public function getBooksCount(): ActiveQuery
+    {
+        return $this->hasMany(BookAuthor::class, ['author_id' => 'id']);
     }
 
     public function getSubscriptions(): ActiveQuery

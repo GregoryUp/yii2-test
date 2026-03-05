@@ -44,9 +44,6 @@ class SmsPilotService extends Component
         return true;
     }
 
-    /**
-     * Notify all subscribers of given authors about a new book.
-     */
     public function notifySubscribers(array $authorIds, string $bookTitle): void
     {
         if (empty($authorIds)) {

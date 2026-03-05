@@ -4,6 +4,7 @@ namespace app\models;
 
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
+use yii\db\Expression;
 
 class AuthorSearch extends Author
 {
@@ -22,11 +23,29 @@ class AuthorSearch extends Author
 
     public function search(array $params): ActiveDataProvider
     {
-        $query = Author::find();
+        $bookCountSubquery = new Expression(
+            '(SELECT COUNT(*) FROM {{%book_author}} WHERE {{%book_author}}.author_id = {{%author}}.id)'
+        );
+
+        $query = Author::find()
+            ->select(['{{%author}}.*', 'book_count' => $bookCountSubquery]);
 
         $dataProvider = new ActiveDataProvider([
             'query' => $query,
-            'sort' => ['defaultOrder' => ['id' => SORT_DESC]],
+            'sort' => [
+                'defaultOrder' => ['id' => SORT_DESC],
+                'attributes' => [
+                    'id',
+                    'first_name',
+                    'last_name',
+                    'middle_name',
+                    'book_count' => [
+                        'asc' => ['book_count' => SORT_ASC],
+                        'desc' => ['book_count' => SORT_DESC],
+                        'label' => 'Кол-во книг',
+                    ],
+                ],
+            ],
         ]);
 
         $this->load($params);
